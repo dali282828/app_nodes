@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self';">
+    <title>AIForge Node</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- TronLink SDK (optional - for browser context only) -->
+    <script>
+      // Try to load TronLink if available (won't work in Electron, but won't break either)
+      if (typeof window !== 'undefined') {
+        // Check for TronLink after a short delay
+        setTimeout(() => {
+          if (window.tronWeb) {
+            console.log('TronLink detected');
+          } else {
+            console.log('TronLink not available - use manual wallet address input');
+          }
+        }, 1000);
+      }
+    </script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <h1>⚡ AIForge Node</h1>
+                    <span class="version" id="app-version">v1.0.0</span>
+                </div>
+                <div class="status-indicator">
+                    <div class="status-dot" id="status-dot"></div>
+                    <span id="status-text">Disconnected</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Configuration Panel -->
+            <section class="panel config-panel" id="config-panel">
+                <h2>Node Configuration</h2>
+                <form id="config-form">
+                    <div class="form-group">
+                        <label for="node-name">Node Name</label>
+                        <input type="text" id="node-name" placeholder="My Node" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="description">Description</label>
+                        <textarea id="description" rows="2" placeholder="Optional description"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="wallet-address-input">Wallet Address (Tron/Polygon/Ethereum)</label>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <input 
+                                type="text" 
+                                id="wallet-address-input" 
+                                placeholder="TYourTronWalletAddress... or 0x..." 
+                                style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px;"
+                            />
+                            <button type="button" id="connect-wallet-btn" class="btn btn-small" style="white-space: nowrap;">Try TronLink</button>
+                        </div>
+                        <p style="font-size: 12px; color: #6b7280; margin-top: 4px;">
+                            Enter your wallet address manually, or click "Try TronLink" if available in browser
+                        </p>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="user-email">Your Email (Optional - to link node to your account)</label>
+                        <input 
+                            type="email" 
+                            id="user-email" 
+                            placeholder="your.email@example.com"
+                            style="padding: 8px; border: 1px solid #d1d5db; border-radius: 6px;"
+                        />
+                        <p style="font-size: 12px; color: #6b7280; margin-top: 4px;">
+                            If you registered with GitHub or Email, enter your email here to link this node to your account
+                        </p>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="coordinator-url">Coordinator URL</label>
+                        <input type="url" id="coordinator-url" value="https://aiforge-backend.fly.dev" required>
+                        <p style="font-size: 12px; color: #6b7280; margin-top: 4px;">
+                            <strong>Production:</strong> https://aiforge-backend.fly.dev (use this to see nodes in frontend)<br>
+                            <strong>Local:</strong> http://localhost:8000 (only for local testing)
+                        </p>
+                    </div>
+                    
+                    <div class="form-group">
+                        <div class="setting-header">
+                            <label for="max-jobs">Max Concurrent Jobs</label>
+                            <button type="button" class="btn btn-small btn-info" id="auto-configure-btn">
+                                <span>🤖</span> Auto-Configure
+                            </button>
+                        </div>
+                        <div class="setting-controls">
+                            <input type="range" id="max-jobs-slider" min="1" max="10" value="1" step="1">
+                            <input type="number" id="max-jobs" min="1" max="10" value="1" required class="number-input">
+                        </div>
+                        <div class="setting-info">
+                            <div id="jobs-recommendation" class="recommendation" style="display: none;">
+                                <span class="recommendation-icon">💡</span>
+                                <span class="recommendation-text"></span>
+                            </div>
+                            <p class="setting-description" id="jobs-description">
+                                Number of jobs your node can process simultaneously. Higher = faster but uses more resources.
+                            </p>
+                            <div class="resource-impact" id="jobs-impact" style="display: none;">
+                                <div class="impact-item">
+                                    <span class="impact-label">CPU Impact:</span>
+                                    <span class="impact-value" id="cpu-impact">-</span>
+                                </div>
+                                <div class="impact-item">
+                                    <span class="impact-label">Memory Impact:</span>
+                                    <span class="impact-value" id="memory-impact">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <div class="setting-header">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="gpu-enabled">
+                                <span>GPU Enabled</span>
+                            </label>
+                            <span class="gpu-status" id="gpu-status-badge" style="display: none;"></span>
+                        </div>
+                        <p class="setting-description">
+                            Enable GPU acceleration for faster model inference. Requires NVIDIA GPU with CUDA support.
+                        </p>
+                        <div id="gpu-info" style="display: none; margin-top: 0.5rem; padding: 0.5rem; background: var(--bg-color); border-radius: 4px; font-size: 0.75rem; color: var(--text-secondary;"></div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <div class="setting-header">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="enable-rpc-server" checked>
+                                <span>Enable RPC Server (Decentralized RPC)</span>
+                            </label>
+                        </div>
+                        <p class="setting-description">
+                            Enable Polygon RPC server on this node. This allows the node to serve RPC requests, making the network more decentralized.
+                        </p>
+                        <div id="rpc-config" style="display: none; margin-top: 0.75rem; padding: 0.75rem; background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 6px;">
+                            <div style="margin-bottom: 0.5rem;">
+                                <label for="rpc-server-port" style="display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500;">RPC Server Port</label>
+                                <input type="number" id="rpc-server-port" value="8545" min="1024" max="65535" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
+                            </div>
+                            <div style="margin-bottom: 0.5rem;">
+                                <label for="rpc-upstream-url" style="display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500;">Upstream RPC URL (Optional)</label>
+                                <input type="url" id="rpc-upstream-url" placeholder="https://polygon-rpc.com" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
+                                <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                                    Leave empty to use default Polygon RPC
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" id="start-btn">Start Node</button>
+                        <button type="button" class="btn btn-secondary" id="stop-btn" disabled>Stop Node</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Ollama Management Panel -->
+            <section class="panel ollama-panel" id="ollama-panel">
+                <div class="panel-header">
+                    <h2>Ollama & Models</h2>
+                    <button class="btn btn-small" id="refresh-ollama">Refresh</button>
+                </div>
+                
+                <div id="ollama-status" class="ollama-status">
+                    <div class="status-item">
+                        <span class="status-label">Status:</span>
+                        <span class="status-value" id="ollama-status-text">Checking...</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">Version:</span>
+                        <span class="status-value" id="ollama-version">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">Models:</span>
+                        <span class="status-value" id="ollama-model-count">0</span>
+                    </div>
+                </div>
+                
+                <div class="models-section">
+                    <div class="section-header">
+                        <h3>Available Models</h3>
+                        <div class="model-actions">
+                            <input type="text" id="new-model-name" placeholder="Model name (e.g., llama2)" class="model-input">
+                            <button class="btn btn-small btn-primary" id="pull-model-btn">Pull Model</button>
+                        </div>
+                    </div>
+                    <div id="models-list" class="models-list">
+                        <div class="empty-state">No models found. Click "Refresh" to check.</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Status Panel -->
+            <section class="panel status-panel">
+                <h2>Node Status</h2>
+                <div class="status-grid">
+                    <div class="status-card">
+                        <div class="status-label">Node ID</div>
+                        <div class="status-value" id="node-id">-</div>
+                    </div>
+                    <div class="status-card">
+                        <div class="status-label">Operating System</div>
+                        <div class="status-value" id="os-info">-</div>
+                    </div>
+                    <div class="status-card">
+                        <div class="status-label">Model Runner</div>
+                        <div class="status-value" id="model-runner">-</div>
+                    </div>
+                    <div class="status-card">
+                        <div class="status-label">Jobs Completed</div>
+                        <div class="status-value" id="jobs-completed">0</div>
+                    </div>
+                    <div class="status-card">
+                        <div class="status-label">Jobs Failed</div>
+                        <div class="status-value" id="jobs-failed">0</div>
+                    </div>
+                    <div class="status-card">
+                        <div class="status-label">Earnings</div>
+                        <div class="status-value" id="earnings">0 USDT</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Resource Capacity & Usage Panel -->
+            <section class="panel capacity-panel">
+                <h2>Resource Capacity & Usage</h2>
+                
+                <!-- CPU -->
+                <div class="resource-section">
+                    <div class="resource-header">
+                        <span class="resource-icon">🖥️</span>
+                        <span class="resource-name">CPU</span>
+                        <span class="resource-value" id="cpu-usage">-</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="cpu-progress" style="width: 0%"></div>
+                    </div>
+                    <div class="resource-details">
+                        <span id="cpu-details">-</span>
+                    </div>
+                </div>
+
+                <!-- Memory -->
+                <div class="resource-section">
+                    <div class="resource-header">
+                        <span class="resource-icon">💾</span>
+                        <span class="resource-name">Memory</span>
+                        <span class="resource-value" id="memory-usage">-</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="memory-progress" style="width: 0%"></div>
+                    </div>
+                    <div class="resource-details">
+                        <span id="memory-details">-</span>
+                    </div>
+                </div>
+
+                <!-- Disk -->
+                <div class="resource-section">
+                    <div class="resource-header">
+                        <span class="resource-icon">💿</span>
+                        <span class="resource-name">Disk</span>
+                        <span class="resource-value" id="disk-usage">-</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="disk-progress" style="width: 0%"></div>
+                    </div>
+                    <div class="resource-details">
+                        <span id="disk-details">-</span>
+                    </div>
+                </div>
+
+                <!-- GPU (if available) -->
+                <div class="resource-section" id="gpu-section" style="display: none;">
+                    <div class="resource-header">
+                        <span class="resource-icon">🎮</span>
+                        <span class="resource-name">GPU</span>
+                        <span class="resource-value" id="gpu-usage">-</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="gpu-progress" style="width: 0%"></div>
+                    </div>
+                    <div class="resource-details" id="gpu-details">
+                        <span>-</span>
+                    </div>
+                </div>
+
+                <!-- Platform Service -->
+                <div class="resource-section platform-service">
+                    <div class="resource-header">
+                        <span class="resource-icon">⚡</span>
+                        <span class="resource-name">Platform Service</span>
+                        <span class="resource-value status-badge" id="platform-status">-</span>
+                    </div>
+                    <div class="resource-details">
+                        <span id="platform-details">-</span>
+                    </div>
+                </div>
+
+                <!-- RPC Server -->
+                <div class="resource-section rpc-service">
+                    <div class="resource-header">
+                        <span class="resource-icon">🌐</span>
+                        <span class="resource-name">RPC Server</span>
+                        <span class="resource-value status-badge" id="rpc-status">-</span>
+                    </div>
+                    <div class="resource-details">
+                        <span id="rpc-details">-</span>
+                    </div>
+                </div>
+
+                <!-- Available Models -->
+                <div class="resource-section">
+                    <div class="resource-header">
+                        <span class="resource-icon">🤖</span>
+                        <span class="resource-name">Available Models</span>
+                        <span class="resource-value" id="models-count">0</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Model Testing Panel -->
+            <section class="panel testing-panel">
+                <div class="panel-header">
+                    <h2>🤖 Model Testing</h2>
+                    <div class="testing-controls">
+                        <select id="test-model-select" class="model-select">
+                            <option value="">Select a model...</option>
+                        </select>
+                        <button class="btn btn-small" id="clear-chat">Clear Chat</button>
+                    </div>
+                </div>
+                
+                <!-- Parameter Settings -->
+                <div class="testing-params" id="testing-params">
+                    <div class="params-header">
+                        <span>⚙️ Parameter Settings</span>
+                        <button class="btn-link" id="toggle-params">Show</button>
+                    </div>
+                    <div class="params-content" id="params-content" style="display: none;">
+                        <div class="param-row">
+                            <div class="param-group">
+                                <label for="param-temperature">Temperature</label>
+                                <div class="param-control">
+                                    <input type="range" id="param-temperature" min="0" max="2" step="0.1" value="0.7">
+                                    <input type="number" id="param-temperature-value" min="0" max="2" step="0.1" value="0.7" class="param-input">
+                                </div>
+                                <span class="param-desc">Controls randomness (0=deterministic, 2=creative)</span>
+                            </div>
+                            <div class="param-group">
+                                <label for="param-max-tokens">Max Tokens</label>
+                                <div class="param-control">
+                                    <input type="number" id="param-max-tokens" min="1" max="4096" value="512" class="param-input">
+                                </div>
+                                <span class="param-desc">Maximum response length</span>
+                            </div>
+                        </div>
+                        <div class="param-row">
+                            <div class="param-group">
+                                <label for="param-top-p">Top P</label>
+                                <div class="param-control">
+                                    <input type="range" id="param-top-p" min="0" max="1" step="0.05" value="0.9">
+                                    <input type="number" id="param-top-p-value" min="0" max="1" step="0.05" value="0.9" class="param-input">
+                                </div>
+                                <span class="param-desc">Nucleus sampling threshold</span>
+                            </div>
+                            <div class="param-group">
+                                <label for="param-top-k">Top K</label>
+                                <div class="param-control">
+                                    <input type="number" id="param-top-k" min="1" max="100" value="40" class="param-input">
+                                </div>
+                                <span class="param-desc">Limit to top K tokens</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Interface -->
+                <div class="chat-container" id="chat-container">
+                    <div class="chat-messages" id="chat-messages">
+                        <div class="chat-welcome">
+                            <p>👋 Select a model above to start testing</p>
+                            <p class="chat-hint">You can chat with your models directly here to test their responses</p>
+                        </div>
+                    </div>
+                    <div class="chat-input-container">
+                        <div class="chat-input-wrapper">
+                            <textarea 
+                                id="chat-input" 
+                                placeholder="Type your message here... (Press Enter to send, Shift+Enter for new line)"
+                                rows="2"
+                            ></textarea>
+                            <button class="btn btn-primary" id="send-message" disabled>
+                                <span>Send</span>
+                            </button>
+                        </div>
+                        <div class="chat-status" id="chat-status"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tools & Setup Panel -->
+            <section class="panel tools-panel">
+                <div class="panel-header">
+                    <h2>🛠️ Tools & Setup</h2>
+                    <button class="btn btn-small" id="refresh-tools">Refresh Status</button>
+                </div>
+                
+                <div class="tools-intro">
+                    <p>Check and install all required tools for running nodes. Click "Install" to automatically set up each tool.</p>
+                </div>
+
+                <div class="tools-grid" id="tools-grid">
+                    <!-- Tools will be dynamically added here -->
+                </div>
+
+                <div class="tools-actions">
+                    <button class="btn btn-primary" id="install-all-btn" disabled>
+                        <span>📦 Install All Missing Tools</span>
+                    </button>
+                    <button class="btn btn-secondary" id="check-setup-btn">
+                        <span>✅ Verify Setup</span>
+                    </button>
+                </div>
+
+                <div class="setup-status" id="setup-status" style="display: none;">
+                    <div class="status-message" id="setup-status-message"></div>
+                </div>
+            </section>
+
+            <!-- Logs Panel -->
+            <section class="panel logs-panel">
+                <div class="panel-header">
+                    <h2>Node Logs</h2>
+                    <button class="btn btn-small" id="clear-logs">Clear</button>
+                </div>
+                <div class="logs-container" id="logs-container">
+                    <div class="log-entry">Waiting for node to start...</div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div class="footer-content">
+                <span>AIForge Network - Decentralized AI Platform</span>
+                <div class="footer-links">
+                    <a href="#" id="docs-link">Documentation</a>
+                    <a href="#" id="support-link">Support</a>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script src="renderer.js"></script>
+</body>
+</html>
+
