@@ -8,4 +8,9 @@ Thumbs.db
 *.AppImage
 *.deb
 *.rpm
+node-client/venv/
+node-client/__pycache__/
+node-client/**/__pycache__/
+node-client/**/*.pyc
+*.env
 
