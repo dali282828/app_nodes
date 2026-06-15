@@ -302,7 +302,7 @@ If you want a dedicated RPC node on Fly.io, see `RPC_FLY_DEPLOYMENT.md`
 ```env
 # Node Configuration
 NODE_NAME=node-1
-COORDINATOR_URL=https://aiforge-backend.fly.dev
+COORDINATOR_URL=https://backend.infitask.com
 
 # RPC Server
 ENABLE_RPC_SERVER=true

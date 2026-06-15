@@ -31,7 +31,7 @@ function createWindow() {
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.js')
     },
-    icon: fs.existsSync(path.join(__dirname, 'assets', 'icon.png')) 
+    icon: fs.existsSync(path.join(__dirname, 'assets', 'icon.png'))
       ? path.join(__dirname, 'assets', 'icon.png')
       : undefined,
     titleBarStyle: 'default',
@@ -43,7 +43,7 @@ function createWindow() {
   // Show window when ready
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
-    
+
     if (isDev) {
       mainWindow.webContents.openDevTools();
     }
@@ -70,7 +70,7 @@ app.on('window-all-closed', () => {
   if (nodeProcess) {
     stopNode();
   }
-  
+
   if (process.platform !== 'darwin') {
     app.quit();
   }
@@ -83,13 +83,13 @@ ipcMain.handle('get-node-status', () => {
 
 ipcMain.handle('check-setup', async () => {
   const nodeClientDir = path.resolve(__dirname, 'node-client');
-  const venvPath = process.platform === 'win32' 
+  const venvPath = process.platform === 'win32'
     ? path.join(nodeClientDir, 'venv', 'Scripts', 'python.exe')
     : path.join(nodeClientDir, 'venv', 'bin', 'python3');
-  
+
   const requirementsPath = path.join(nodeClientDir, 'requirements.txt');
   const mainPyPath = path.join(nodeClientDir, 'src', 'main.py');
-  
+
   return {
     venvExists: fs.existsSync(venvPath),
     requirementsExists: fs.existsSync(requirementsPath),
@@ -112,15 +112,15 @@ ipcMain.handle('start-node', async (event, config) => {
     // Use local node-client folder (self-contained)
     const nodeClientDir = path.resolve(__dirname, 'node-client');
     const nodeClientPath = path.join(nodeClientDir, 'src', 'main.py');
-    
+
     // Check if node-client files exist
     if (!fs.existsSync(nodeClientPath)) {
-      return { 
-        success: false, 
-        message: 'Node client files not found. Please ensure the app is properly installed.' 
+      return {
+        success: false,
+        message: 'Node client files not found. Please ensure the app is properly installed.'
       };
     }
-    
+
     // Try to use venv Python first, then system Python
     let pythonPath = null;
     if (process.platform === 'win32') {
@@ -160,7 +160,7 @@ ipcMain.handle('start-node', async (event, config) => {
       }
     }
     const pythonPathEnv = process.env.PYTHONPATH || '';
-    const newPythonPath = pythonPathEnv 
+    const newPythonPath = pythonPathEnv
       ? `${nodeClientDir}${path.delimiter}${pythonPathEnv}`
       : nodeClientDir;
 
@@ -174,16 +174,20 @@ ipcMain.handle('start-node', async (event, config) => {
       ...process.env,
       PYTHONPATH: newPythonPath,
       PYTHONUNBUFFERED: '1',  // Force unbuffered output
-      COORDINATOR_URL: config.coordinatorUrl || 'https://aiforge-backend.fly.dev',
+      COORDINATOR_URL: config.coordinatorUrl || 'https://backend.infitask.com',
       NODE_NAME: config.nodeName || 'My Node',
       NODE_DESCRIPTION: config.description || '',
       GPU_ENABLED: config.gpuEnabled ? 'true' : 'false',
       MAX_CONCURRENT_JOBS: config.maxConcurrentJobs?.toString() || '1',
       WALLET_ADDRESS: config.walletAddress || '',
       WALLET_NETWORK: config.walletNetwork || 'tron',
-      USER_EMAIL: config.userEmail || ''
+      USER_EMAIL: config.userEmail || '',
+      ENABLE_STORAGE_CONTRIBUTION: config.enableStorageContribution ? 'true' : 'false',
+      STORAGE_MAX_GB: (config.storageMaxGb || 10).toString(),
+      STORAGE_PATH: config.storagePath || '',
+      STORAGE_PORT: (config.storagePort || 9100).toString()
     };
-    
+
     // RPC Server configuration (for decentralized RPC)
     if (config.enableRpcServer) {
       envVars.ENABLE_RPC_SERVER = 'true';
@@ -206,22 +210,22 @@ ipcMain.handle('start-node', async (event, config) => {
 
     // Buffer for incomplete lines
     let outputBuffer = '';
-    
+
     nodeProcess.stdout.on('data', (data) => {
       const output = data.toString();
       console.log('Node output:', output);
-      
+
       // Add to buffer and process complete lines
       outputBuffer += output;
       const lines = outputBuffer.split('\n');
       // Keep the last incomplete line in buffer
       outputBuffer = lines.pop() || '';
-      
+
       // Process each complete line
       for (const line of lines) {
         const trimmedLine = line.trim();
         if (!trimmedLine) continue;
-        
+
         // Parse resource stats JSON
         if (trimmedLine.startsWith('RESOURCE_STATS:')) {
           try {
@@ -233,16 +237,16 @@ ipcMain.handle('start-node', async (event, config) => {
           }
           continue;
         }
-        
+
         // Check if node client is starting
         if (trimmedLine.includes('Starting AIForge Node Client')) {
           nodeStatus.running = true;
           mainWindow.webContents.send('node-status-update', nodeStatus);
         }
-        
+
         // Check for registration success messages (with or without exclamation)
-        if (trimmedLine.includes('Node registered successfully') || 
-            trimmedLine.includes('Node re-registered successfully')) {
+        if (trimmedLine.includes('Node registered successfully') ||
+          trimmedLine.includes('Node re-registered successfully')) {
           nodeStatus.running = true;
           nodeStatus.connected = true;
           // Try to extract node ID if not already set
@@ -254,7 +258,7 @@ ipcMain.handle('start-node', async (event, config) => {
           }
           mainWindow.webContents.send('node-status-update', nodeStatus);
         }
-        
+
         // Parse node ID from "Node ID: ..." line
         if (trimmedLine.includes('Node ID:')) {
           let match = trimmedLine.match(/Node ID:\s*(node-[\w-]+)/i);
@@ -271,21 +275,21 @@ ipcMain.handle('start-node', async (event, config) => {
             mainWindow.webContents.send('node-status-update', nodeStatus);
           }
         }
-        
+
         // Check for heartbeat success
         if (trimmedLine.includes('Heartbeat sent')) {
           nodeStatus.connected = true;
           nodeStatus.running = true;
           mainWindow.webContents.send('node-status-update', nodeStatus);
         }
-        
+
         // Check for "Node client running" message
         if (trimmedLine.includes('Node client running')) {
           nodeStatus.running = true;
           nodeStatus.connected = true;
           mainWindow.webContents.send('node-status-update', nodeStatus);
         }
-        
+
         // Check for RPC server startup
         if (trimmedLine.includes('RPC Server started')) {
           const rpcMatch = trimmedLine.match(/RPC Server started on ([\d.]+):(\d+)/);
@@ -297,11 +301,11 @@ ipcMain.handle('start-node', async (event, config) => {
             mainWindow.webContents.send('node-log', `✅ RPC Server: ${rpcMatch[1]}:${rpcMatch[2]}`);
           }
         }
-        
+
         // Also check the full output buffer for patterns that might span lines
         const fullOutput = outputBuffer + '\n' + lines.join('\n');
-        if (fullOutput.includes('Node registered successfully') || 
-            fullOutput.includes('Node re-registered successfully')) {
+        if (fullOutput.includes('Node registered successfully') ||
+          fullOutput.includes('Node re-registered successfully')) {
           nodeStatus.running = true;
           nodeStatus.connected = true;
           if (!nodeStatus.nodeId) {
@@ -313,12 +317,12 @@ ipcMain.handle('start-node', async (event, config) => {
           mainWindow.webContents.send('node-status-update', nodeStatus);
         }
       }
-      
+
       // Also check the raw output for immediate detection (before line processing)
-      if (output.includes('Node registered successfully') || 
-          output.includes('Node re-registered successfully') ||
-          output.includes('Heartbeat sent') ||
-          output.includes('Node client running')) {
+      if (output.includes('Node registered successfully') ||
+        output.includes('Node re-registered successfully') ||
+        output.includes('Heartbeat sent') ||
+        output.includes('Node client running')) {
         nodeStatus.running = true;
         nodeStatus.connected = true;
         // Extract node ID from output if present
@@ -330,7 +334,7 @@ ipcMain.handle('start-node', async (event, config) => {
         }
         mainWindow.webContents.send('node-status-update', nodeStatus);
       }
-      
+
       // Check for RPC server startup in raw output
       if (output.includes('RPC Server started')) {
         const rpcMatch = output.match(/RPC Server started on ([\d.]+):(\d+)/);
@@ -341,13 +345,13 @@ ipcMain.handle('start-node', async (event, config) => {
           mainWindow.webContents.send('node-status-update', nodeStatus);
         }
       }
-      
+
       // Parse job completion
       if (output.includes('Job') && output.includes('completed')) {
         nodeStatus.jobsCompleted++;
         mainWindow.webContents.send('node-status-update', nodeStatus);
       }
-      
+
       // Send log to renderer
       mainWindow.webContents.send('node-log', output);
     });
@@ -356,7 +360,7 @@ ipcMain.handle('start-node', async (event, config) => {
       const error = data.toString();
       console.error('Node error:', error);
       mainWindow.webContents.send('node-log', `ERROR: ${error}`);
-      
+
       // Check for registration failures
       if (error.includes('Registration failed') || error.includes('Failed to register')) {
         nodeStatus.connected = false;
@@ -432,21 +436,21 @@ ipcMain.handle('analyze-system', async () => {
   try {
     const os = require('os');
     const { execSync } = require('child_process');
-    
+
     // Get CPU info
     const cpuCount = os.cpus().length;
     const cpuModel = os.cpus()[0]?.model || 'Unknown';
-    
+
     // Get memory info
     const totalMemoryGB = os.totalmem() / (1024 * 1024 * 1024);
     const freeMemoryGB = os.freemem() / (1024 * 1024 * 1024);
-    
+
     // Check for GPU (NVIDIA)
     let hasGPU = false;
     let gpuName = null;
     try {
-      const gpuInfo = execSync('nvidia-smi --query-gpu=name --format=csv,noheader', { 
-        encoding: 'utf8', 
+      const gpuInfo = execSync('nvidia-smi --query-gpu=name --format=csv,noheader', {
+        encoding: 'utf8',
         timeout: 3000,
         stdio: ['ignore', 'pipe', 'ignore']
       });
@@ -458,11 +462,11 @@ ipcMain.handle('analyze-system', async () => {
       // No GPU or nvidia-smi not available
       hasGPU = false;
     }
-    
+
     // Calculate recommended max concurrent jobs
     let recommendedJobs = 1;
     let recommendationReason = '';
-    
+
     // Strategy based on CPU cores and RAM
     if (cpuCount >= 8 && totalMemoryGB >= 16) {
       recommendedJobs = 4;
@@ -477,21 +481,21 @@ ipcMain.handle('analyze-system', async () => {
       recommendedJobs = 1;
       recommendationReason = 'Limited resources: Using conservative setting';
     }
-    
+
     // Adjust based on available memory
     const availableMemoryGB = freeMemoryGB;
     const memoryPerJob = 2; // Assume 2GB per job
     const maxJobsByMemory = Math.floor(availableMemoryGB / memoryPerJob);
-    
+
     if (maxJobsByMemory < recommendedJobs) {
       recommendedJobs = Math.max(1, maxJobsByMemory);
       recommendationReason += ` (limited by available memory: ${availableMemoryGB.toFixed(1)} GB)`;
     }
-    
+
     // Calculate resource impact
     const cpuImpact = `${(recommendedJobs * 25).toFixed(0)}%`; // Rough estimate: 25% CPU per job
     const memoryImpact = `${(recommendedJobs * 2).toFixed(1)} GB`; // 2GB per job
-    
+
     return {
       success: true,
       system: {
@@ -526,7 +530,7 @@ ipcMain.handle('get-ollama-info', async () => {
   try {
     const nodeClientDir = path.resolve(__dirname, 'node-client');
     const ollamaManagerPath = path.join(nodeClientDir, 'src', 'ollama_manager.py');
-    
+
     // Try venv Python first
     let pythonPath = null;
     if (process.platform === 'win32') {
@@ -544,26 +548,26 @@ ipcMain.handle('get-ollama-info', async () => {
         pythonPath = 'python3';
       }
     }
-    
+
     // Check if Python script exists
     if (!fs.existsSync(ollamaManagerPath)) {
       console.error('Ollama manager script not found:', ollamaManagerPath);
       return { installed: false, running: false, models: [], model_count: 0, error: 'Script not found' };
     }
-    
+
     const { execSync } = require('child_process');
     const result = execSync(
       `"${pythonPath}" "${ollamaManagerPath}" info`,
       { cwd: nodeClientDir, encoding: 'utf-8', timeout: 10000, stdio: ['ignore', 'pipe', 'pipe'] }
     );
-    
+
     // Parse JSON result
     const output = result.trim();
     if (!output) {
       console.error('Empty output from ollama_manager.py');
       return { installed: false, running: false, models: [], model_count: 0, error: 'Empty output' };
     }
-    
+
     try {
       return JSON.parse(output);
     } catch (parseError) {
@@ -582,7 +586,7 @@ ipcMain.handle('list-ollama-models', async () => {
   try {
     const nodeClientDir = path.resolve(__dirname, 'node-client');
     const ollamaManagerPath = path.join(nodeClientDir, 'src', 'ollama_manager.py');
-    
+
     let pythonPath = null;
     if (process.platform === 'win32') {
       const venvPython = path.join(nodeClientDir, 'venv', 'Scripts', 'python.exe');
@@ -591,13 +595,13 @@ ipcMain.handle('list-ollama-models', async () => {
       const venvPython = path.join(nodeClientDir, 'venv', 'bin', 'python3');
       pythonPath = fs.existsSync(venvPython) ? venvPython : 'python3';
     }
-    
+
     const { execSync } = require('child_process');
     const result = execSync(
       `"${pythonPath}" "${ollamaManagerPath}" list`,
       { cwd: nodeClientDir, encoding: 'utf-8', timeout: 5000 }
     );
-    
+
     return JSON.parse(result);
   } catch (error) {
     console.error('Error listing Ollama models:', error);
@@ -609,7 +613,7 @@ ipcMain.handle('pull-ollama-model', async (event, modelName) => {
   try {
     const nodeClientDir = path.resolve(__dirname, 'node-client');
     const ollamaManagerPath = path.join(nodeClientDir, 'src', 'ollama_manager.py');
-    
+
     let pythonPath = null;
     if (process.platform === 'win32') {
       const venvPython = path.join(nodeClientDir, 'venv', 'Scripts', 'python.exe');
@@ -618,13 +622,13 @@ ipcMain.handle('pull-ollama-model', async (event, modelName) => {
       const venvPython = path.join(nodeClientDir, 'venv', 'bin', 'python3');
       pythonPath = fs.existsSync(venvPython) ? venvPython : 'python3';
     }
-    
+
     const { execSync } = require('child_process');
     const result = execSync(
       `"${pythonPath}" "${ollamaManagerPath}" pull "${modelName}"`,
       { cwd: nodeClientDir, encoding: 'utf-8', timeout: 600000 } // 10 minutes timeout
     );
-    
+
     return JSON.parse(result);
   } catch (error) {
     console.error('Error pulling Ollama model:', error);
@@ -636,7 +640,7 @@ ipcMain.handle('delete-ollama-model', async (event, modelName) => {
   try {
     const nodeClientDir = path.resolve(__dirname, 'node-client');
     const ollamaManagerPath = path.join(nodeClientDir, 'src', 'ollama_manager.py');
-    
+
     let pythonPath = null;
     if (process.platform === 'win32') {
       const venvPython = path.join(nodeClientDir, 'venv', 'Scripts', 'python.exe');
@@ -645,13 +649,13 @@ ipcMain.handle('delete-ollama-model', async (event, modelName) => {
       const venvPython = path.join(nodeClientDir, 'venv', 'bin', 'python3');
       pythonPath = fs.existsSync(venvPython) ? venvPython : 'python3';
     }
-    
+
     const { execSync } = require('child_process');
     const result = execSync(
       `"${pythonPath}" "${ollamaManagerPath}" delete "${modelName}"`,
       { cwd: nodeClientDir, encoding: 'utf-8', timeout: 30000 }
     );
-    
+
     return JSON.parse(result);
   } catch (error) {
     console.error('Error deleting Ollama model:', error);
@@ -693,11 +697,11 @@ const TOOLS = {
     description: 'Optional: For running local AI models',
     required: false,
     checkCommand: ['ollama', '--version'],
-    installUrl: process.platform === 'win32' 
+    installUrl: process.platform === 'win32'
       ? 'https://ollama.com/download/windows'
       : process.platform === 'darwin'
-      ? 'https://ollama.com/download/mac'
-      : 'https://ollama.com/download/linux',
+        ? 'https://ollama.com/download/mac'
+        : 'https://ollama.com/download/linux',
     installInstructions: 'Download installer from ollama.com'
   },
   cuda: {
@@ -740,10 +744,10 @@ async function checkToolInstalled(toolKey) {
       timeout: 5000,
       stdio: ['ignore', 'pipe', 'ignore']
     });
-    
+
     let version = result.trim();
     let installed = true;
-    
+
     // Check minimum version if specified
     if (tool.minVersion && version) {
       const versionMatch = version.match(/(\d+)\.(\d+)/);
@@ -757,7 +761,7 @@ async function checkToolInstalled(toolKey) {
         }
       }
     }
-    
+
     return { installed, version, path: tool.checkCommand[0] };
   } catch (error) {
     return { installed: false, error: error.message };
@@ -767,27 +771,27 @@ async function checkToolInstalled(toolKey) {
 // Check all tools
 ipcMain.handle('check-all-tools', async () => {
   const results = {};
-  
+
   for (const toolKey of Object.keys(TOOLS)) {
     results[toolKey] = await checkToolInstalled(toolKey);
     results[toolKey].tool = TOOLS[toolKey];
   }
-  
+
   return results;
 });
 
 // Check Python virtual environment
 ipcMain.handle('check-python-venv', async () => {
   const nodeClientDir = path.resolve(__dirname, 'node-client');
-  const venvPath = process.platform === 'win32' 
+  const venvPath = process.platform === 'win32'
     ? path.join(nodeClientDir, 'venv', 'Scripts', 'python.exe')
     : path.join(nodeClientDir, 'venv', 'bin', 'python3');
-  
+
   const requirementsPath = path.join(nodeClientDir, 'requirements.txt');
-  
+
   const venvExists = fs.existsSync(venvPath);
   const requirementsExists = fs.existsSync(requirementsPath);
-  
+
   // Check if dependencies are installed
   let dependenciesInstalled = false;
   if (venvExists) {
@@ -802,7 +806,7 @@ ipcMain.handle('check-python-venv', async () => {
       dependenciesInstalled = false;
     }
   }
-  
+
   return {
     venvExists,
     requirementsExists,
@@ -818,11 +822,11 @@ ipcMain.handle('install-python-dependencies', async () => {
   try {
     const nodeClientDir = path.resolve(__dirname, 'node-client');
     const requirementsPath = path.join(nodeClientDir, 'requirements.txt');
-    
+
     if (!fs.existsSync(requirementsPath)) {
       return { success: false, message: 'requirements.txt not found' };
     }
-    
+
     // Find Python executable
     let pythonPath = null;
     if (process.platform === 'win32') {
@@ -845,21 +849,21 @@ ipcMain.handle('install-python-dependencies', async () => {
         return { success: false, message: 'Python not found. Please install Python 3.11+' };
       }
     }
-    
+
     const { spawn } = require('child_process');
-    
+
     // Create virtual environment
     const venvPath = process.platform === 'win32'
       ? path.join(nodeClientDir, 'venv')
       : path.join(nodeClientDir, 'venv');
-    
+
     if (!fs.existsSync(venvPath)) {
       return new Promise((resolve) => {
         const venvProcess = spawn(pythonPath, ['-m', 'venv', 'venv'], {
           cwd: nodeClientDir,
           stdio: 'pipe'
         });
-        
+
         let venvOutput = '';
         venvProcess.stdout.on('data', (data) => {
           venvOutput += data.toString();
@@ -867,23 +871,23 @@ ipcMain.handle('install-python-dependencies', async () => {
         venvProcess.stderr.on('data', (data) => {
           venvOutput += data.toString();
         });
-        
+
         venvProcess.on('close', (code) => {
           if (code !== 0) {
             resolve({ success: false, message: `Failed to create venv: ${venvOutput}` });
             return;
           }
-          
+
           // Install dependencies
           const pipPath = process.platform === 'win32'
             ? path.join(nodeClientDir, 'venv', 'Scripts', 'pip.exe')
             : path.join(nodeClientDir, 'venv', 'bin', 'pip');
-          
+
           const pipProcess = spawn(pipPath, ['install', '-r', 'requirements.txt'], {
             cwd: nodeClientDir,
             stdio: 'pipe'
           });
-          
+
           let pipOutput = '';
           pipProcess.stdout.on('data', (data) => {
             pipOutput += data.toString();
@@ -893,7 +897,7 @@ ipcMain.handle('install-python-dependencies', async () => {
             pipOutput += data.toString();
             mainWindow?.webContents.send('python-install-progress', data.toString());
           });
-          
+
           pipProcess.on('close', (pipCode) => {
             if (pipCode !== 0) {
               resolve({ success: false, message: `Failed to install dependencies: ${pipOutput}` });
@@ -908,13 +912,13 @@ ipcMain.handle('install-python-dependencies', async () => {
       const pipPath = process.platform === 'win32'
         ? path.join(nodeClientDir, 'venv', 'Scripts', 'pip.exe')
         : path.join(nodeClientDir, 'venv', 'bin', 'pip');
-      
+
       return new Promise((resolve) => {
         const pipProcess = spawn(pipPath, ['install', '-r', 'requirements.txt'], {
           cwd: nodeClientDir,
           stdio: 'pipe'
         });
-        
+
         let pipOutput = '';
         pipProcess.stdout.on('data', (data) => {
           pipOutput += data.toString();
@@ -924,7 +928,7 @@ ipcMain.handle('install-python-dependencies', async () => {
           pipOutput += data.toString();
           mainWindow?.webContents.send('python-install-progress', data.toString());
         });
-        
+
         pipProcess.on('close', (code) => {
           if (code !== 0) {
             resolve({ success: false, message: `Failed to install dependencies: ${pipOutput}` });
@@ -945,7 +949,7 @@ ipcMain.handle('open-tool-download', async (event, toolKey) => {
   if (!tool || !tool.installUrl) {
     return { success: false, message: 'Download URL not available' };
   }
-  
+
   try {
     // Validate URL before opening
     const parsedUrl = new URL(tool.installUrl);
@@ -965,18 +969,18 @@ ipcMain.handle('install-tool', async (event, toolKey) => {
   if (!tool) {
     return { success: false, message: 'Unknown tool' };
   }
-  
+
   // For most tools, we'll open the download page
   // Some tools can be installed via package managers on Linux/Mac
   if (process.platform === 'linux') {
     // Try to use package manager
     try {
       const { execSync } = require('child_process');
-      
+
       // Check for apt (Debian/Ubuntu)
       try {
         execSync('which apt-get', { stdio: 'ignore' });
-        
+
         if (toolKey === 'python') {
           execSync('sudo apt-get update && sudo apt-get install -y python3 python3-pip python3-venv', {
             stdio: 'pipe',
@@ -1007,7 +1011,7 @@ ipcMain.handle('install-tool', async (event, toolKey) => {
     try {
       const { execSync } = require('child_process');
       execSync('which brew', { stdio: 'ignore' });
-      
+
       if (toolKey === 'python') {
         execSync('brew install python@3.11', {
           stdio: 'pipe',
@@ -1031,7 +1035,7 @@ ipcMain.handle('install-tool', async (event, toolKey) => {
       // Fall through to download page
     }
   }
-  
+
   // Fallback: Open download page
   try {
     // Validate URL before opening
@@ -1040,8 +1044,8 @@ ipcMain.handle('install-tool', async (event, toolKey) => {
       return { success: false, message: 'Invalid URL protocol' };
     }
     await shell.openExternal(tool.installUrl);
-    return { 
-      success: true, 
+    return {
+      success: true,
       message: `Please download and install ${tool.name} from the opened page`,
       requiresManual: true
     };

@@ -58,18 +58,11 @@ class NodeClient:
         if hasattr(config, 'API_KEY_REGISTRY_ADDRESS') and config.API_KEY_REGISTRY_ADDRESS:
             try:
                 from src.api_key_cache import initialize_api_key_cache
-                from src.rpc_server import create_rpc_server
                 from web3 import Web3
                 
-                # Get Web3 instance from RPC server or create new one
-                web3 = None
-                if config.ENABLE_RPC_SERVER:
-                    upstream_rpc = config.RPC_UPSTREAM_URL or config.POLYGON_RPC_URL or config.POLYGON_TESTNET_RPC_URL or "https://polygon-rpc.com"
-                    web3 = Web3(Web3.HTTPProvider(upstream_rpc))
-                else:
-                    # Create Web3 instance for API key cache
-                    upstream_rpc = config.POLYGON_RPC_URL or config.POLYGON_TESTNET_RPC_URL or "https://polygon-rpc.com"
-                    web3 = Web3(Web3.HTTPProvider(upstream_rpc))
+                # Use Polygon RPC for API key cache
+                upstream_rpc = config.RPC_UPSTREAM_URL or config.POLYGON_RPC_URL or config.POLYGON_TESTNET_RPC_URL or "https://polygon-rpc.com"
+                web3 = Web3(Web3.HTTPProvider(upstream_rpc))
                 
                 if web3 and web3.is_connected():
                     initialize_api_key_cache(web3, config.API_KEY_REGISTRY_ADDRESS)
@@ -80,39 +73,52 @@ class NodeClient:
                 print(f"[WARNING] Failed to initialize API key cache: {e}", flush=True)
                 print("   API key validation will use database fallback", flush=True)
         
-        # Initialize RPC server (optional - for decentralized RPC)
+        # Initialize RPC Server (for decentralized RPC)
         self.rpc_server = None
         if config.ENABLE_RPC_SERVER:
             try:
                 from src.rpc_server import create_rpc_server
-                upstream_rpc = config.RPC_UPSTREAM_URL or config.POLYGON_RPC_URL or config.POLYGON_TESTNET_RPC_URL
+                upstream_rpc = config.RPC_UPSTREAM_URL or config.POLYGON_RPC_URL or config.POLYGON_TESTNET_RPC_URL or "https://polygon-rpc.com"
                 self.rpc_server = create_rpc_server(
-                    upstream_rpc_url=upstream_rpc,
                     port=config.RPC_SERVER_PORT,
-                    host=config.RPC_SERVER_HOST
+                    host=config.RPC_SERVER_HOST,
+                    upstream_rpc_url=upstream_rpc
                 )
-                if self.rpc_server:
-                    # Start RPC server in background thread
-                    import threading
-                    import time
-                    rpc_thread = threading.Thread(
-                        target=self.rpc_server.run,
-                        daemon=True,
-                        name="RPC-Server"
-                    )
-                    rpc_thread.start()
-                    # Give thread a moment to start
-                    time.sleep(0.5)
-                    # Verify thread is running
-                    if rpc_thread.is_alive():
-                        print(f"[OK] RPC Server started on {config.RPC_SERVER_HOST}:{config.RPC_SERVER_PORT}", flush=True)
-                        print(f"   Upstream: {upstream_rpc}", flush=True)
-                        print(f"   Thread: {rpc_thread.name} (alive: {rpc_thread.is_alive()})", flush=True)
-                    else:
-                        print(f"[WARNING] RPC Server thread did not start properly", flush=True)
+                
+                # Start RPC server in background thread
+                import threading
+                rpc_thread = threading.Thread(
+                    target=self.rpc_server.run,
+                    daemon=True,
+                    name="RPC-Server"
+                )
+                rpc_thread.start()
+                time.sleep(0.1) # Brief pause
+                print(f"[OK] RPC Server started on {config.RPC_SERVER_HOST}:{config.RPC_SERVER_PORT}", flush=True)
             except Exception as e:
                 print(f"WARNING: Failed to start RPC server: {e}", flush=True)
                 print("   Node will continue without RPC server", flush=True)
+        
+        # Initialize Storage PoA Server (for Decentralized CDN)
+        self.storage_server = None
+        if config.ENABLE_STORAGE_CONTRIBUTION:
+            try:
+                from src.storage_server import StorageServer
+                self.storage_server = StorageServer(
+                    port=config.STORAGE_PORT,
+                    node_id=self.coordinator.node_id,
+                    storage_path=config.STORAGE_PATH
+                )
+                self.storage_server.start()
+                print(f"[OK] Storage Contribution enabled on port {config.STORAGE_PORT}", flush=True)
+                print(f"   Max Capacity: {config.STORAGE_MAX_GB} GB", flush=True)
+                if config.STORAGE_PATH:
+                    if not os.path.exists(config.STORAGE_PATH):
+                        os.makedirs(config.STORAGE_PATH, exist_ok=True)
+                    print(f"   Path: {config.STORAGE_PATH}", flush=True)
+            except Exception as e:
+                print(f"WARNING: Failed to start Storage PoA server: {e}", flush=True)
+                print("   Node will continue without storage contribution", flush=True)
     
     def _get_public_ip(self) -> str:
         """Get node's public IP address"""
@@ -246,7 +252,11 @@ class NodeClient:
             "gpu_enabled": config.GPU_ENABLED,
             "operating_system": operating_system,
             "model_runner_type": model_runner_type,
-            "model_runner_version": model_runner_version
+            "model_runner_version": model_runner_version,
+            "enable_storage_contribution": config.ENABLE_STORAGE_CONTRIBUTION,
+            "storage_max_gb": config.STORAGE_MAX_GB,
+            "storage_path": config.STORAGE_PATH,
+            "storage_port": config.STORAGE_PORT
         }
         
         # Add wallet information if available
@@ -342,7 +352,24 @@ class NodeClient:
             except:
                 pass
             
-            if self.coordinator.heartbeat_with_platform_info(platform_url, platform_resources, capabilities, self.platform_server):
+            # STORAGE PROOF: Calculate current storage usage
+            storage_used_gb = 0.0
+            if config.ENABLE_STORAGE_CONTRIBUTION and config.STORAGE_PATH:
+                try:
+                    # Very basic check: just calculate space used in that directory
+                    # In production, this would be actual verified content usage
+                    storage_path = config.STORAGE_PATH
+                    if os.path.exists(storage_path):
+                        total_size = 0
+                        for dirpath, dirnames, filenames in os.walk(storage_path):
+                            for f in filenames:
+                                fp = os.path.join(dirpath, f)
+                                total_size += os.path.getsize(fp)
+                        storage_used_gb = total_size / (1024**3)
+                except Exception as e:
+                    print(f"Warning: Failed to calculate storage usage: {e}", flush=True)
+            
+            if self.coordinator.heartbeat_with_platform_info(platform_url, platform_resources, capabilities, self.platform_server, storage_used_gb):
                 self.last_heartbeat = current_time
                 print("Heartbeat sent", flush=True)
             else:

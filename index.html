@@ -1,26 +1,29 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self';">
     <title>AIForge Node</title>
     <link rel="stylesheet" href="styles.css">
     <!-- TronLink SDK (optional - for browser context only) -->
     <script>
-      // Try to load TronLink if available (won't work in Electron, but won't break either)
-      if (typeof window !== 'undefined') {
-        // Check for TronLink after a short delay
-        setTimeout(() => {
-          if (window.tronWeb) {
-            console.log('TronLink detected');
-          } else {
-            console.log('TronLink not available - use manual wallet address input');
-          }
-        }, 1000);
-      }
+        // Try to load TronLink if available (won't work in Electron, but won't break either)
+        if (typeof window !== 'undefined') {
+            // Check for TronLink after a short delay
+            setTimeout(() => {
+                if (window.tronWeb) {
+                    console.log('TronLink detected');
+                } else {
+                    console.log('TronLink not available - use manual wallet address input');
+                }
+            }, 1000);
+        }
     </script>
 </head>
+
 <body>
     <div class="container">
         <!-- Header -->
@@ -47,50 +50,44 @@
                         <label for="node-name">Node Name</label>
                         <input type="text" id="node-name" placeholder="My Node" required>
                     </div>
-                    
+
                     <div class="form-group">
                         <label for="description">Description</label>
                         <textarea id="description" rows="2" placeholder="Optional description"></textarea>
                     </div>
-                    
+
                     <div class="form-group">
                         <label for="wallet-address-input">Wallet Address (Tron/Polygon/Ethereum)</label>
                         <div style="display: flex; gap: 8px; align-items: center;">
-                            <input 
-                                type="text" 
-                                id="wallet-address-input" 
-                                placeholder="TYourTronWalletAddress... or 0x..." 
-                                style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px;"
-                            />
-                            <button type="button" id="connect-wallet-btn" class="btn btn-small" style="white-space: nowrap;">Try TronLink</button>
+                            <input type="text" id="wallet-address-input"
+                                placeholder="TYourTronWalletAddress... or 0x..."
+                                style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px;" />
+                            <button type="button" id="connect-wallet-btn" class="btn btn-small"
+                                style="white-space: nowrap;">Try TronLink</button>
                         </div>
                         <p style="font-size: 12px; color: #6b7280; margin-top: 4px;">
                             Enter your wallet address manually, or click "Try TronLink" if available in browser
                         </p>
                     </div>
-                    
+
                     <div class="form-group">
                         <label for="user-email">Your Email (Optional - to link node to your account)</label>
-                        <input 
-                            type="email" 
-                            id="user-email" 
-                            placeholder="your.email@example.com"
-                            style="padding: 8px; border: 1px solid #d1d5db; border-radius: 6px;"
-                        />
+                        <input type="email" id="user-email" placeholder="your.email@example.com"
+                            style="padding: 8px; border: 1px solid #d1d5db; border-radius: 6px;" />
                         <p style="font-size: 12px; color: #6b7280; margin-top: 4px;">
-                            If you registered with GitHub or Email, enter your email here to link this node to your account
+                            If you registered with GitHub or Email, enter your email here to link this node to your
+                            account
                         </p>
                     </div>
-                    
+
                     <div class="form-group">
                         <label for="coordinator-url">Coordinator URL</label>
-                        <input type="url" id="coordinator-url" value="https://aiforge-backend.fly.dev" required>
+                        <input type="url" id="coordinator-url" value="https://backend.infitask.com" required style="padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; width: 100%;">
                         <p style="font-size: 12px; color: #6b7280; margin-top: 4px;">
-                            <strong>Production:</strong> https://aiforge-backend.fly.dev (use this to see nodes in frontend)<br>
-                            <strong>Local:</strong> http://localhost:8000 (only for local testing)
+                            <strong>Network:</strong> AIForge Production Backend
                         </p>
                     </div>
-                    
+
                     <div class="form-group">
                         <div class="setting-header">
                             <label for="max-jobs">Max Concurrent Jobs</label>
@@ -108,7 +105,8 @@
                                 <span class="recommendation-text"></span>
                             </div>
                             <p class="setting-description" id="jobs-description">
-                                Number of jobs your node can process simultaneously. Higher = faster but uses more resources.
+                                Number of jobs your node can process simultaneously. Higher = faster but uses more
+                                resources.
                             </p>
                             <div class="resource-impact" id="jobs-impact" style="display: none;">
                                 <div class="impact-item">
@@ -122,7 +120,7 @@
                             </div>
                         </div>
                     </div>
-                    
+
                     <div class="form-group">
                         <div class="setting-header">
                             <label class="checkbox-label">
@@ -134,9 +132,11 @@
                         <p class="setting-description">
                             Enable GPU acceleration for faster model inference. Requires NVIDIA GPU with CUDA support.
                         </p>
-                        <div id="gpu-info" style="display: none; margin-top: 0.5rem; padding: 0.5rem; background: var(--bg-color); border-radius: 4px; font-size: 0.75rem; color: var(--text-secondary;"></div>
+                        <div id="gpu-info"
+                            style="display: none; margin-top: 0.5rem; padding: 0.5rem; background: var(--bg-color); border-radius: 4px; font-size: 0.75rem; color: var(--text-secondary);">
+                        </div>
                     </div>
-                    
+
                     <div class="form-group">
                         <div class="setting-header">
                             <label class="checkbox-label">
@@ -145,23 +145,87 @@
                             </label>
                         </div>
                         <p class="setting-description">
-                            Enable Polygon RPC server on this node. This allows the node to serve RPC requests, making the network more decentralized.
+                            Enable Polygon RPC server on this node. This allows the node to serve RPC requests, making
+                            the network more decentralized.
                         </p>
-                        <div id="rpc-config" style="display: none; margin-top: 0.75rem; padding: 0.75rem; background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 6px;">
+                        <div id="rpc-config"
+                            style="display: none; margin-top: 0.75rem; padding: 0.75rem; background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 6px;">
                             <div style="margin-bottom: 0.5rem;">
-                                <label for="rpc-server-port" style="display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500;">RPC Server Port</label>
-                                <input type="number" id="rpc-server-port" value="8545" min="1024" max="65535" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
+                                <label for="rpc-server-port"
+                                    style="display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500;">RPC
+                                    Server Port</label>
+                                <input type="number" id="rpc-server-port" value="8545" min="1024" max="65535"
+                                    style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
                             </div>
                             <div style="margin-bottom: 0.5rem;">
-                                <label for="rpc-upstream-url" style="display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500;">Upstream RPC URL (Optional)</label>
-                                <input type="url" id="rpc-upstream-url" placeholder="https://polygon-rpc.com" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
+                                <label for="rpc-upstream-url"
+                                    style="display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500;">Upstream
+                                    RPC URL (Optional)</label>
+                                <input type="url" id="rpc-upstream-url" placeholder="https://polygon-rpc.com"
+                                    style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
                                 <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">
                                     Leave empty to use default Polygon RPC
                                 </p>
                             </div>
                         </div>
                     </div>
-                    
+
+                    <!-- Contribute Storage -->
+                    <div class="form-group">
+                        <div class="setting-header">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="enable-storage-contribution">
+                                <span>💾 Contribute Storage (Decentralized CDN)</span>
+                            </label>
+                        </div>
+                        <p class="setting-description">
+                            Share disk space with the network to store AI models, datasets, and checkpoints. Your node
+                            becomes part of the decentralized content delivery network.
+                        </p>
+                        <div id="storage-config"
+                            style="display: none; margin-top: 0.75rem; padding: 0.75rem; background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 6px;">
+                            <div style="margin-bottom: 0.5rem;">
+                                <label for="storage-max-gb"
+                                    style="display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500;">Max
+                                    Storage Contribution (GB)</label>
+                                <div style="display: flex; gap: 8px; align-items: center;">
+                                    <input type="range" id="storage-max-slider" min="1" max="100" value="10" step="1"
+                                        style="flex: 1;">
+                                    <input type="number" id="storage-max-gb" min="1" max="1000" value="10"
+                                        style="width: 80px; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; text-align: center;">
+                                    <span style="font-size: 0.75rem; color: var(--text-secondary);">GB</span>
+                                </div>
+                            </div>
+                            <div style="margin-bottom: 0.5rem;">
+                                <label for="storage-path"
+                                    style="display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500;">Storage
+                                    Directory</label>
+                                <input type="text" id="storage-path" placeholder="./storage" value="./storage"
+                                    style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
+                                <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                                    Local directory for storing network data. Default: ./storage relative to app.
+                                </p>
+                            </div>
+                            <div style="margin-bottom: 0.5rem;">
+                                <label for="storage-port"
+                                    style="display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500;">Storage
+                                    HTTP Port</label>
+                                <input type="number" id="storage-port" value="9100" min="1024" max="65535"
+                                    style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
+                                <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                                    Local HTTP server port for serving stored content to the network.
+                                </p>
+                            </div>
+                            <div
+                                style="padding: 0.5rem; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 4px; margin-top: 0.5rem;">
+                                <p style="font-size: 0.75rem; color: #92400e; margin: 0;">
+                                    ⚡ <strong>Earn Credits:</strong> Nodes that contribute reliable storage earn Network
+                                    Credits based on uptime and data served.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="form-actions">
                         <button type="submit" class="btn btn-primary" id="start-btn">Start Node</button>
                         <button type="button" class="btn btn-secondary" id="stop-btn" disabled>Stop Node</button>
@@ -175,7 +239,7 @@
                     <h2>Ollama & Models</h2>
                     <button class="btn btn-small" id="refresh-ollama">Refresh</button>
                 </div>
-                
+
                 <div id="ollama-status" class="ollama-status">
                     <div class="status-item">
                         <span class="status-label">Status:</span>
@@ -190,12 +254,13 @@
                         <span class="status-value" id="ollama-model-count">0</span>
                     </div>
                 </div>
-                
+
                 <div class="models-section">
                     <div class="section-header">
                         <h3>Available Models</h3>
                         <div class="model-actions">
-                            <input type="text" id="new-model-name" placeholder="Model name (e.g., llama2)" class="model-input">
+                            <input type="text" id="new-model-name" placeholder="Model name (e.g., llama2)"
+                                class="model-input">
                             <button class="btn btn-small btn-primary" id="pull-model-btn">Pull Model</button>
                         </div>
                     </div>
@@ -239,7 +304,7 @@
             <!-- Resource Capacity & Usage Panel -->
             <section class="panel capacity-panel">
                 <h2>Resource Capacity & Usage</h2>
-                
+
                 <!-- CPU -->
                 <div class="resource-section">
                     <div class="resource-header">
@@ -324,6 +389,18 @@
                     </div>
                 </div>
 
+                <!-- Storage Contribution -->
+                <div class="resource-section storage-service">
+                    <div class="resource-header">
+                        <span class="resource-icon">💾</span>
+                        <span class="resource-name">Storage sharing</span>
+                        <span class="resource-value status-badge" id="storage-status">-</span>
+                    </div>
+                    <div class="resource-details">
+                        <span id="storage-details">-</span>
+                    </div>
+                </div>
+
                 <!-- Available Models -->
                 <div class="resource-section">
                     <div class="resource-header">
@@ -345,7 +422,7 @@
                         <button class="btn btn-small" id="clear-chat">Clear Chat</button>
                     </div>
                 </div>
-                
+
                 <!-- Parameter Settings -->
                 <div class="testing-params" id="testing-params">
                     <div class="params-header">
@@ -358,14 +435,16 @@
                                 <label for="param-temperature">Temperature</label>
                                 <div class="param-control">
                                     <input type="range" id="param-temperature" min="0" max="2" step="0.1" value="0.7">
-                                    <input type="number" id="param-temperature-value" min="0" max="2" step="0.1" value="0.7" class="param-input">
+                                    <input type="number" id="param-temperature-value" min="0" max="2" step="0.1"
+                                        value="0.7" class="param-input">
                                 </div>
                                 <span class="param-desc">Controls randomness (0=deterministic, 2=creative)</span>
                             </div>
                             <div class="param-group">
                                 <label for="param-max-tokens">Max Tokens</label>
                                 <div class="param-control">
-                                    <input type="number" id="param-max-tokens" min="1" max="4096" value="512" class="param-input">
+                                    <input type="number" id="param-max-tokens" min="1" max="4096" value="512"
+                                        class="param-input">
                                 </div>
                                 <span class="param-desc">Maximum response length</span>
                             </div>
@@ -375,14 +454,16 @@
                                 <label for="param-top-p">Top P</label>
                                 <div class="param-control">
                                     <input type="range" id="param-top-p" min="0" max="1" step="0.05" value="0.9">
-                                    <input type="number" id="param-top-p-value" min="0" max="1" step="0.05" value="0.9" class="param-input">
+                                    <input type="number" id="param-top-p-value" min="0" max="1" step="0.05" value="0.9"
+                                        class="param-input">
                                 </div>
                                 <span class="param-desc">Nucleus sampling threshold</span>
                             </div>
                             <div class="param-group">
                                 <label for="param-top-k">Top K</label>
                                 <div class="param-control">
-                                    <input type="number" id="param-top-k" min="1" max="100" value="40" class="param-input">
+                                    <input type="number" id="param-top-k" min="1" max="100" value="40"
+                                        class="param-input">
                                 </div>
                                 <span class="param-desc">Limit to top K tokens</span>
                             </div>
@@ -400,11 +481,9 @@
                     </div>
                     <div class="chat-input-container">
                         <div class="chat-input-wrapper">
-                            <textarea 
-                                id="chat-input" 
+                            <textarea id="chat-input"
                                 placeholder="Type your message here... (Press Enter to send, Shift+Enter for new line)"
-                                rows="2"
-                            ></textarea>
+                                rows="2"></textarea>
                             <button class="btn btn-primary" id="send-message" disabled>
                                 <span>Send</span>
                             </button>
@@ -420,9 +499,10 @@
                     <h2>🛠️ Tools & Setup</h2>
                     <button class="btn btn-small" id="refresh-tools">Refresh Status</button>
                 </div>
-                
+
                 <div class="tools-intro">
-                    <p>Check and install all required tools for running nodes. Click "Install" to automatically set up each tool.</p>
+                    <p>Check and install all required tools for running nodes. Click "Install" to automatically set up
+                        each tool.</p>
                 </div>
 
                 <div class="tools-grid" id="tools-grid">
@@ -469,5 +549,5 @@
 
     <script src="renderer.js"></script>
 </body>
-</html>
 
+</html>

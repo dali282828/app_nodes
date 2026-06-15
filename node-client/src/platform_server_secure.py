@@ -8,11 +8,18 @@ from fastapi.responses import JSONResponse
 import uvicorn
 import threading
 import os
-from typing import Optional
+from typing import Optional, Dict, Any, List
 import logging
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-# JWT import is now at top of file
+
+try:
+    from jose import jwt, JWTError
+    JWT_AVAILABLE = True
+except ImportError:
+    jwt = None
+    JWTError = Exception
+    JWT_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +191,7 @@ class SecurePlatformServer:
                     status_code=403,
                     detail="Write operations are not allowed on node backends. "
                            "All modifications must go through the main backend: "
-                           "https://aiforge-backend.fly.dev"
+                           "https://backend.infitask.com"
                 )
             
             return await call_next(request)
@@ -531,12 +538,42 @@ class SecurePlatformServer:
             return
         
         def run_server():
+            import sys
+            log_config = {
+                "version": 1,
+                "disable_existing_loggers": False,
+                "formatters": {
+                    "default": {
+                        "format": "%(message)s",
+                    },
+                },
+                "handlers": {
+                    "default": {
+                        "formatter": "default",
+                        "class": "logging.StreamHandler",
+                        "stream": sys.stdout,
+                    },
+                },
+                "loggers": {
+                    "uvicorn": {
+                        "handlers": ["default"],
+                        "level": "INFO",
+                        "propagate": False,
+                    },
+                    "uvicorn.error": {
+                        "handlers": ["default"],
+                        "level": "INFO",
+                        "propagate": False,
+                    },
+                },
+            }
             config = uvicorn.Config(
                 self.app,
                 host="0.0.0.0",
                 port=self.port,
                 log_level="info",
-                access_log=False
+                access_log=False,
+                log_config=log_config
             )
             self.server_process = uvicorn.Server(config)
             self.server_process.run()

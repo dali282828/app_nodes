@@ -15,7 +15,7 @@ class ToolExecutor:
     """Executes tools on worker nodes"""
     
     def __init__(self, backend_url: Optional[str] = None):
-        self.backend_url = backend_url or os.getenv("COORDINATOR_URL", "https://aiforge-backend.fly.dev")
+        self.backend_url = backend_url or os.getenv("COORDINATOR_URL", "https://backend.infitask.com")
         self.tool_definition: Optional[Dict[str, Any]] = None
     
     async def execute(self, tool_id: str, parameters: Dict[str, Any]) -> Any:

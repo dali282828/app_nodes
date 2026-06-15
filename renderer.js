@@ -56,7 +56,7 @@ async function connectWallet() {
     if (typeof window !== 'undefined' && window.tronWeb) {
       try {
         const tronWeb = window.tronWeb;
-        
+
         // Request account access
         const accountsResponse = await tronWeb.request({
           method: 'tron_requestAccounts'
@@ -77,13 +77,13 @@ async function connectWallet() {
         if (address) {
           walletAddress = address.trim();
           walletNetwork = 'tron';
-          
+
           // Update input field
           const walletInput = document.getElementById('wallet-address-input');
           if (walletInput) {
             walletInput.value = walletAddress;
           }
-          
+
           addLog(`Wallet connected via TronLink: ${walletAddress}`, 'info');
           return true;
         }
@@ -91,7 +91,7 @@ async function connectWallet() {
         console.log('TronLink not available:', tronError);
       }
     }
-    
+
     // Fallback: Use manual input
     const walletInput = document.getElementById('wallet-address-input');
     if (walletInput && walletInput.value.trim()) {
@@ -114,7 +114,7 @@ async function connectWallet() {
         return false;
       }
     }
-    
+
     alert('Please enter your wallet address manually in the input field.');
     return false;
   } catch (error) {
@@ -142,7 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
-  
+
   // Initialize tools management
   initializeToolsManagement();
 });
@@ -150,7 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // Event listeners
 configForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  
+
   // Get wallet address from input or try to connect
   const walletInput = document.getElementById('wallet-address-input');
   if (walletInput && walletInput.value.trim()) {
@@ -177,16 +177,22 @@ configForm.addEventListener('submit', async (e) => {
       return;
     }
   }
-  
+
   // Get user email if provided
   const userEmailInput = document.getElementById('user-email');
   const userEmail = userEmailInput ? userEmailInput.value.trim() : '';
-  
+
   // Get RPC server configuration
   const enableRpcServer = document.getElementById('enable-rpc-server').checked;
   const rpcServerPort = enableRpcServer ? parseInt(document.getElementById('rpc-server-port').value) || 8545 : null;
   const rpcUpstreamUrl = enableRpcServer ? (document.getElementById('rpc-upstream-url').value.trim() || null) : null;
-  
+
+  // Get Storage contribution configuration
+  const enableStorageContribution = document.getElementById('enable-storage-contribution')?.checked || false;
+  const storageMaxGbVal = enableStorageContribution ? parseInt(document.getElementById('storage-max-gb')?.value) || 10 : null;
+  const storagePathVal = enableStorageContribution ? (document.getElementById('storage-path')?.value.trim() || './storage') : null;
+  const storagePortVal = enableStorageContribution ? parseInt(document.getElementById('storage-port')?.value) || 9100 : null;
+
   const config = {
     nodeName: document.getElementById('node-name').value,
     description: document.getElementById('description').value,
@@ -198,19 +204,26 @@ configForm.addEventListener('submit', async (e) => {
     userEmail: userEmail || null,
     enableRpcServer: enableRpcServer,
     rpcServerPort: rpcServerPort,
-    rpcServerHost: '0.0.0.0', // Default to all interfaces
-    rpcUpstreamUrl: rpcUpstreamUrl
+    rpcServerHost: '0.0.0.0',
+    rpcUpstreamUrl: rpcUpstreamUrl,
+    enableStorageContribution: enableStorageContribution,
+    storageMaxGb: storageMaxGbVal,
+    storagePath: storagePathVal,
+    storagePort: storagePortVal
   };
-  
+
   addLog('Starting node...', 'info');
   addLog(`Coordinator: ${config.coordinatorUrl}`, 'info');
   addLog(`Wallet: ${walletAddress}`, 'info');
   if (config.enableRpcServer) {
     addLog(`RPC Server: Enabled on port ${config.rpcServerPort}`, 'info');
   }
-  
+  if (config.enableStorageContribution) {
+    addLog(`Storage Contribution: Enabled (${config.storageMaxGb}GB at ${config.storagePath}, port ${config.storagePort})`, 'info');
+  }
+
   const result = await window.electronAPI.startNode(config);
-  
+
   if (result.success) {
     addLog('Node process started successfully', 'info');
     addLog('Waiting for registration...', 'info');
@@ -224,7 +237,7 @@ configForm.addEventListener('submit', async (e) => {
 
 stopBtn.addEventListener('click', async () => {
   const result = await window.electronAPI.stopNode();
-  
+
   if (result.success) {
     addLog('Node stopped', 'info');
     startBtn.disabled = false;
@@ -271,21 +284,21 @@ function updateStatus() {
     statusDot.className = 'status-dot';
     statusText.textContent = 'Disconnected';
   }
-  
+
   // Update node info
   nodeIdEl.textContent = nodeStatus.nodeId || '-';
   jobsCompletedEl.textContent = nodeStatus.jobsCompleted || 0;
   jobsFailedEl.textContent = nodeStatus.jobsFailed || 0;
   earningsEl.textContent = `${nodeStatus.earnings || 0} USDT`;
-  
+
   // Update earnings from status if available
   if (nodeStatus.totalEarnings !== undefined) {
     earningsEl.textContent = `${parseFloat(nodeStatus.totalEarnings || 0).toFixed(2)} USDT`;
   }
-  
+
   // Update RPC Server status
   updateRpcServerStatus();
-  
+
   // Update buttons
   startBtn.disabled = nodeStatus.running;
   stopBtn.disabled = !nodeStatus.running;
@@ -295,9 +308,9 @@ function updateStatus() {
 function updateRpcServerStatus() {
   const rpcStatusEl = document.getElementById('rpc-status');
   const rpcDetailsEl = document.getElementById('rpc-details');
-  
+
   if (!rpcStatusEl || !rpcDetailsEl) return;
-  
+
   if (nodeStatus.rpcServerRunning && nodeStatus.rpcServerHost && nodeStatus.rpcServerPort) {
     rpcStatusEl.textContent = 'Running';
     rpcStatusEl.className = 'resource-value status-badge status-running';
@@ -340,7 +353,7 @@ async function loadOllamaInfo() {
   try {
     ollamaStatusText.textContent = 'Checking...';
     const info = await window.electronAPI.getOllamaInfo();
-    
+
     if (info.installed) {
       if (info.running) {
         ollamaStatusText.textContent = 'Running';
@@ -351,7 +364,7 @@ async function loadOllamaInfo() {
       }
       ollamaVersion.textContent = info.version || 'Unknown';
       ollamaModelCount.textContent = info.model_count || 0;
-      
+
       // Load models
       await loadModels();
     } else {
@@ -372,12 +385,12 @@ async function loadModels() {
   try {
     const result = await window.electronAPI.listOllamaModels();
     const models = result.models || [];
-    
+
     if (models.length === 0) {
       modelsList.innerHTML = '<div class="empty-state">No models found. Pull a model to get started.</div>';
       return;
     }
-    
+
     modelsList.innerHTML = models.map(model => {
       const sizeGB = model.size ? (model.size / 1024 / 1024 / 1024).toFixed(2) : '?';
       return `
@@ -390,7 +403,7 @@ async function loadModels() {
         </div>
       `;
     }).join('');
-    
+
     // Add delete button listeners
     document.querySelectorAll('.delete-model-btn').forEach(btn => {
       btn.addEventListener('click', async (e) => {
@@ -411,10 +424,10 @@ async function pullModel(modelName) {
     alert('Please enter a model name');
     return;
   }
-  
+
   pullModelBtn.disabled = true;
   pullModelBtn.textContent = 'Pulling...';
-  
+
   try {
     const result = await window.electronAPI.pullOllamaModel(modelName.trim());
     if (result.success) {
@@ -488,9 +501,33 @@ if (enableRpcServerCheckbox && rpcConfigDiv) {
   if (enableRpcServerCheckbox.checked) {
     rpcConfigDiv.style.display = 'block';
   }
-  
+
   enableRpcServerCheckbox.addEventListener('change', (e) => {
     rpcConfigDiv.style.display = e.target.checked ? 'block' : 'none';
+  });
+}
+
+// Storage Contribution configuration toggle
+const enableStorageCheckbox = document.getElementById('enable-storage-contribution');
+const storageConfigDiv = document.getElementById('storage-config');
+const storageMaxSlider = document.getElementById('storage-max-slider');
+const storageMaxGb = document.getElementById('storage-max-gb');
+
+if (enableStorageCheckbox && storageConfigDiv) {
+  enableStorageCheckbox.addEventListener('change', (e) => {
+    storageConfigDiv.style.display = e.target.checked ? 'block' : 'none';
+  });
+}
+
+// Sync storage slider and number input
+if (storageMaxSlider && storageMaxGb) {
+  storageMaxSlider.addEventListener('input', (e) => {
+    storageMaxGb.value = e.target.value;
+  });
+  storageMaxGb.addEventListener('input', (e) => {
+    const val = Math.max(1, Math.min(1000, parseInt(e.target.value) || 10));
+    storageMaxSlider.value = Math.min(val, 100);
+    storageMaxGb.value = val;
   });
 }
 
@@ -549,10 +586,10 @@ async function loadModelsForTesting() {
   try {
     const result = await window.electronAPI.listOllamaModels();
     const models = result.models || [];
-    
+
     // Clear existing options (except first)
     testModelSelect.innerHTML = '<option value="">Select a model...</option>';
-    
+
     // Add models
     models.forEach(model => {
       const option = document.createElement('option');
@@ -560,7 +597,7 @@ async function loadModelsForTesting() {
       option.textContent = model.name;
       testModelSelect.appendChild(option);
     });
-    
+
     // Enable/disable send button based on model selection
     testModelSelect.addEventListener('change', () => {
       sendMessageBtn.disabled = !testModelSelect.value || !chatInput.value.trim();
@@ -575,7 +612,7 @@ if (chatInput) {
   chatInput.addEventListener('input', () => {
     sendMessageBtn.disabled = !testModelSelect.value || !chatInput.value.trim();
   });
-  
+
   chatInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -590,33 +627,33 @@ if (chatInput) {
 async function sendMessage() {
   const model = testModelSelect.value;
   const message = chatInput.value.trim();
-  
+
   if (!model || !message) return;
-  
+
   // Disable input
   chatInput.disabled = true;
   sendMessageBtn.disabled = true;
-  
+
   // Add user message to chat
   addChatMessage('user', message);
-  
+
   // Clear input
   chatInput.value = '';
-  
+
   // Show thinking message
   const thinkingId = addChatMessage('assistant', 'Thinking...', true);
-  
+
   // Update status
   chatStatus.textContent = 'Sending request...';
   chatStatus.className = '';
-  
+
   try {
     // Get parameters
     const temperature = parseFloat(paramTemperatureValue.value) || 0.7;
     const maxTokens = parseInt(paramMaxTokens.value) || 512;
     const topP = parseFloat(paramTopPValue.value) || 0.9;
     const topK = parseInt(paramTopK.value) || 40;
-    
+
     // Call Ollama API
     const response = await fetch('http://localhost:11434/api/generate', {
       method: 'POST',
@@ -635,35 +672,35 @@ async function sendMessage() {
         }
       })
     });
-    
+
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
-    
+
     const data = await response.json();
-    
+
     // Remove thinking message
     const thinkingEl = document.getElementById(thinkingId);
     if (thinkingEl) {
       thinkingEl.remove();
     }
-    
+
     // Add assistant response
     const responseText = data.response || 'No response generated';
     addChatMessage('assistant', responseText);
-    
+
     chatStatus.textContent = 'Response received';
     chatStatus.className = 'success';
-    
+
   } catch (error) {
     console.error('Error sending message:', error);
-    
+
     // Remove thinking message
     const thinkingEl = document.getElementById(thinkingId);
     if (thinkingEl) {
       thinkingEl.remove();
     }
-    
+
     // Show error
     addChatMessage('assistant', `Error: ${error.message}`, false, true);
     chatStatus.textContent = `Error: ${error.message}`;
@@ -682,27 +719,27 @@ function addChatMessage(role, text, isThinking = false, isError = false) {
   const messageEl = document.createElement('div');
   messageEl.id = messageId;
   messageEl.className = `chat-message ${role}`;
-  
+
   const avatar = document.createElement('div');
   avatar.className = 'chat-avatar';
   avatar.textContent = role === 'user' ? '👤' : '🤖';
-  
+
   const bubble = document.createElement('div');
   bubble.className = `chat-bubble ${isThinking ? 'thinking' : ''} ${isError ? 'error' : ''}`;
   bubble.textContent = text;
-  
+
   messageEl.appendChild(avatar);
   messageEl.appendChild(bubble);
-  
+
   // Remove welcome message if exists
   const welcome = chatMessages.querySelector('.chat-welcome');
   if (welcome) {
     welcome.remove();
   }
-  
+
   chatMessages.appendChild(messageEl);
   chatMessages.scrollTop = chatMessages.scrollHeight;
-  
+
   return messageId;
 }
 
@@ -732,7 +769,7 @@ async function refreshModelsForTesting() {
 
 // Call when models are loaded
 const originalLoadModels = loadModels;
-loadModels = async function() {
+loadModels = async function () {
   await originalLoadModels();
   await loadModelsForTesting();
 };
@@ -758,7 +795,7 @@ if (maxJobsSlider && maxJobsInput) {
     maxJobsInput.value = e.target.value;
     updateJobsRecommendation(parseInt(e.target.value));
   });
-  
+
   maxJobsInput.addEventListener('input', (e) => {
     const value = Math.max(1, Math.min(10, parseInt(e.target.value) || 1));
     maxJobsSlider.value = value;
@@ -772,19 +809,19 @@ if (autoConfigureBtn) {
   autoConfigureBtn.addEventListener('click', async () => {
     autoConfigureBtn.disabled = true;
     autoConfigureBtn.innerHTML = '<span>⏳</span> Analyzing...';
-    
+
     try {
       const result = await window.electronAPI.analyzeSystem();
-      
+
       if (result.success) {
         // Apply recommendations
         maxJobsInput.value = result.recommendations.maxConcurrentJobs;
         maxJobsSlider.value = result.recommendations.maxConcurrentJobs;
         document.getElementById('gpu-enabled').checked = result.recommendations.gpuEnabled;
-        
+
         // Show recommendation
         showRecommendation(result.recommendations.maxConcurrentJobs, result.recommendations.reason, result.impact);
-        
+
         // Show GPU status if available
         const gpuInfo = document.getElementById('gpu-info');
         if (result.system.hasGPU) {
@@ -799,7 +836,7 @@ if (autoConfigureBtn) {
           gpuInfo.textContent = 'No GPU detected. GPU acceleration will not be available.';
           gpuInfo.style.color = 'var(--text-secondary)';
         }
-        
+
         // Show system info
         addLog(`Auto-configured: ${result.recommendations.maxConcurrentJobs} concurrent jobs (${result.recommendations.reason})`, 'success');
       } else {
@@ -820,15 +857,15 @@ if (autoConfigureBtn) {
 // Update jobs recommendation display
 function updateJobsRecommendation(value) {
   if (!value || value < 1) return;
-  
+
   // Calculate impact
   const cpuEstimate = value * 25; // Rough estimate: 25% CPU per job
   const memoryEstimate = value * 2; // 2GB per job
-  
+
   cpuImpact.textContent = `${cpuEstimate}%`;
   memoryImpact.textContent = `${memoryEstimate.toFixed(1)} GB`;
   jobsImpact.style.display = 'flex';
-  
+
   // Show recommendation based on value
   let recommendation = '';
   if (value === 1) {
@@ -840,22 +877,22 @@ function updateJobsRecommendation(value) {
   } else {
     recommendation = 'Maximum performance - requires powerful hardware (8+ cores, 16+ GB RAM)';
   }
-  
+
   jobsRecommendation.querySelector('.recommendation-text').textContent = recommendation;
   jobsRecommendation.style.display = 'flex';
 }
 
 // Show recommendation from auto-configure
 function showRecommendation(jobs, reason, impact) {
-  jobsRecommendation.querySelector('.recommendation-text').textContent = 
+  jobsRecommendation.querySelector('.recommendation-text').textContent =
     `Recommended: ${jobs} concurrent jobs - ${reason}`;
   jobsRecommendation.style.display = 'flex';
   jobsRecommendation.className = 'recommendation recommendation-auto';
-  
+
   cpuImpact.textContent = impact.cpu;
   memoryImpact.textContent = impact.memory;
   jobsImpact.style.display = 'flex';
-  
+
   updateJobsRecommendation(jobs);
 }
 
@@ -913,12 +950,31 @@ function updateResourceStats(stats) {
   const platformStatusEl = document.getElementById('platform-status');
   platformStatusEl.textContent = platformStatus === 'running' ? 'Running' : 'Stopped';
   platformStatusEl.className = `resource-value status-badge ${platformStatus === 'running' ? 'status-running' : 'status-error'}`;
-  
+
   if (platform.resources) {
     const cpuCores = platform.resources.cpu_cores || 0;
     const memMB = platform.resources.memory_mb || 0;
-    document.getElementById('platform-details').textContent = 
+    document.getElementById('platform-details').textContent =
       `Port ${platform.port || 8001} | ${cpuCores.toFixed(2)} CPU cores | ${(memMB / 1024).toFixed(2)} GB RAM (5% reserved)`;
+  }
+
+  // Storage Contribution
+  const storage = stats.storage_contribution || {};
+  const storageStatusEl = document.getElementById('storage-status');
+  if (storageStatusEl) {
+    const isEnabled = stats.storage_enabled || false;
+    storageStatusEl.textContent = isEnabled ? 'Active' : 'Not Participating';
+    storageStatusEl.className = `resource-value status-badge ${isEnabled ? 'status-running' : 'status-secondary'}`;
+
+    const storageDetailsEl = document.getElementById('storage-details');
+    if (storageDetailsEl && isEnabled) {
+      const used = stats.storage_used_gb || 0;
+      const total = stats.storage_max_gb || 0;
+      const port = stats.storage_port || 9100;
+      storageDetailsEl.textContent = `Serving on port ${port} | Used: ${used.toFixed(2)} GB / ${total} GB`;
+    } else if (storageDetailsEl) {
+      storageDetailsEl.textContent = 'Storage sharing is disabled';
+    }
   }
 
   // Available Models
@@ -943,7 +999,7 @@ function initializeToolsManagement() {
     // Tools panel not available, skip initialization
     return;
   }
-  
+
   // Check tools on load
   checkAllTools();
 
@@ -970,31 +1026,31 @@ function initializeToolsManagement() {
 // Check all tools
 async function checkAllTools() {
   if (!toolsGrid) return;
-  
+
   try {
     toolsGrid.innerHTML = '<div class="tools-loading">Checking tools...</div>';
-    
+
     const results = await window.electronAPI.checkAllTools();
     toolsStatus = results;
-    
+
     // Also check Python venv
     const venvStatus = await window.electronAPI.checkPythonVenv();
-    
+
     toolsGrid.innerHTML = '';
-    
+
     // Render each tool
     for (const [toolKey, result] of Object.entries(results)) {
       const toolCard = createToolCard(toolKey, result);
       toolsGrid.appendChild(toolCard);
     }
-    
+
     // Add Python venv card
     const venvCard = createPythonVenvCard(venvStatus);
     toolsGrid.appendChild(venvCard);
-    
+
     // Update install all button
     updateInstallAllButton();
-    
+
   } catch (error) {
     console.error('Error checking tools:', error);
     toolsGrid.innerHTML = `<div class="tools-error">Error checking tools: ${error.message}</div>`;
@@ -1007,13 +1063,13 @@ function createToolCard(toolKey, result) {
   const installed = result.installed;
   const version = result.version || '';
   const error = result.error;
-  
+
   const card = document.createElement('div');
   card.className = `tool-card ${installed ? 'tool-installed' : 'tool-missing'} ${tool.required ? 'tool-required' : ''}`;
-  
+
   const statusIcon = installed ? '✅' : (tool.required ? '❌' : '⚠️');
   const statusText = installed ? 'Installed' : (tool.required ? 'Required' : 'Optional');
-  
+
   card.innerHTML = `
     <div class="tool-header">
       <div class="tool-info">
@@ -1029,13 +1085,13 @@ function createToolCard(toolKey, result) {
     ${error && !installed ? `<div class="tool-error">${error}</div>` : ''}
     ${!installed ? `<div class="tool-instructions">${tool.installInstructions}</div>` : ''}
   `;
-  
+
   // Add install button handler
   if (!installed) {
     const installBtn = card.querySelector('.install-tool-btn');
     installBtn.addEventListener('click', () => installTool(toolKey));
   }
-  
+
   return card;
 }
 
@@ -1043,10 +1099,10 @@ function createToolCard(toolKey, result) {
 function createPythonVenvCard(venvStatus) {
   const card = document.createElement('div');
   card.className = `tool-card ${venvStatus.dependenciesInstalled ? 'tool-installed' : 'tool-missing'} tool-required`;
-  
+
   const venvInstalled = venvStatus.venvExists;
   const depsInstalled = venvStatus.dependenciesInstalled;
-  
+
   card.innerHTML = `
     <div class="tool-header">
       <div class="tool-info">
@@ -1064,12 +1120,12 @@ function createPythonVenvCard(venvStatus) {
     </div>
     ${!depsInstalled ? `<div class="tool-instructions">Click "Setup" to create venv and install dependencies</div>` : ''}
   `;
-  
+
   if (!depsInstalled) {
     const setupBtn = card.querySelector('.install-venv-btn');
     setupBtn.addEventListener('click', () => setupPythonVenv());
   }
-  
+
   return card;
 }
 
@@ -1077,7 +1133,7 @@ function createPythonVenvCard(venvStatus) {
 async function installTool(toolKey) {
   try {
     const result = await window.electronAPI.installTool(toolKey);
-    
+
     if (result.success) {
       if (result.requiresManual) {
         addLog(`Opening download page for ${toolKey}. Please install manually.`, 'info');
@@ -1086,7 +1142,7 @@ async function installTool(toolKey) {
         addLog(`${toolKey} installed successfully`, 'success');
         alert(`${toolKey} installed successfully!`);
       }
-      
+
       // Refresh tools after a delay
       setTimeout(() => {
         checkAllTools();
@@ -1109,21 +1165,21 @@ async function setupPythonVenv() {
     setupBtn.disabled = true;
     setupBtn.textContent = 'Setting up...';
   }
-  
+
   try {
     addLog('Setting up Python virtual environment and installing dependencies...', 'info');
-    
+
     // Listen for progress updates
     window.electronAPI.onPythonInstallProgress?.((progress) => {
       addLog(progress, 'info');
     });
-    
+
     const result = await window.electronAPI.installPythonDependencies();
-    
+
     if (result.success) {
       addLog(result.message, 'success');
       alert('Python virtual environment and dependencies installed successfully!');
-      
+
       // Refresh tools
       setTimeout(() => {
         checkAllTools();
@@ -1147,32 +1203,32 @@ async function setupPythonVenv() {
 // Install all missing tools
 async function installAllMissingTools() {
   const missingRequired = [];
-  
+
   for (const [toolKey, result] of Object.entries(toolsStatus)) {
     if (result.tool.required && !result.installed) {
       missingRequired.push(toolKey);
     }
   }
-  
+
   if (missingRequired.length === 0) {
     alert('All required tools are already installed!');
     return;
   }
-  
+
   if (!confirm(`Install ${missingRequired.length} missing required tool(s)?`)) {
     return;
   }
-  
+
   installAllBtn.disabled = true;
   installAllBtn.textContent = 'Installing...';
-  
+
   try {
     for (const toolKey of missingRequired) {
       addLog(`Installing ${toolKey}...`, 'info');
       await installTool(toolKey);
       await new Promise(resolve => setTimeout(resolve, 2000)); // Wait between installs
     }
-    
+
     addLog('All tools installation completed. Please refresh to verify.', 'success');
     alert('Installation process completed. Please click "Refresh Status" to verify all tools are installed.');
   } catch (error) {
@@ -1188,22 +1244,22 @@ async function installAllMissingTools() {
 async function verifySetup() {
   checkSetupBtn.disabled = true;
   checkSetupBtn.textContent = 'Checking...';
-  
+
   try {
     const tools = await window.electronAPI.checkAllTools();
     const venv = await window.electronAPI.checkPythonVenv();
-    
+
     const missingRequired = [];
     for (const [toolKey, result] of Object.entries(tools)) {
       if (result.tool.required && !result.installed) {
         missingRequired.push(result.tool.name);
       }
     }
-    
+
     if (!venv.dependenciesInstalled) {
       missingRequired.push('Python Virtual Environment');
     }
-    
+
     if (missingRequired.length === 0) {
       setupStatus.style.display = 'block';
       setupStatusMessage.className = 'status-message status-success';
@@ -1229,14 +1285,14 @@ async function verifySetup() {
 // Update install all button
 function updateInstallAllButton() {
   if (!installAllBtn) return;
-  
+
   const missingRequired = [];
   for (const [toolKey, result] of Object.entries(toolsStatus)) {
     if (result.tool.required && !result.installed) {
       missingRequired.push(toolKey);
     }
   }
-  
+
   if (missingRequired.length > 0) {
     installAllBtn.disabled = false;
     installAllBtn.textContent = `📦 Install All Missing Tools (${missingRequired.length})`;

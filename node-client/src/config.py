@@ -22,32 +22,7 @@ if _pydantic_available and BaseSettings:
     # Use pydantic if available
     class NodeConfig(BaseSettings):
         # Coordinator connection
-        # Try to resolve from ai-forge-hub.u domain, fallback to hardcoded URL
-        _coordinator_url: Optional[str] = None
-        
-        @property
-        def COORDINATOR_URL(self) -> str:
-            """Resolve coordinator URL from domain or use fallback"""
-            if self._coordinator_url:
-                return self._coordinator_url
-            
-            # Try to resolve from domain
-            try:
-                from src.domain_resolver import resolve_backend_url
-                resolved_url = resolve_backend_url("ai-forge-hub.u", timeout=3.0)
-                self._coordinator_url = resolved_url
-                return resolved_url
-            except Exception as e:
-                # If resolution fails, use fallback
-                fallback = "https://aiforge-backend.fly.dev"
-                self._coordinator_url = fallback
-                print(f"[WARN] Domain resolution failed, using fallback: {fallback}", flush=True)
-                return fallback
-        
-        @COORDINATOR_URL.setter
-        def COORDINATOR_URL(self, value: str):
-            """Set coordinator URL explicitly"""
-            self._coordinator_url = value
+        COORDINATOR_URL: str = "https://backend.infitask.com"
         NODE_TOKEN: Optional[str] = None  # Authentication token for node
         
         # Node identification
@@ -93,9 +68,16 @@ if _pydantic_available and BaseSettings:
         # API Key Registry (for decentralized API key validation)
         API_KEY_REGISTRY_ADDRESS: Optional[str] = None  # APIKeyRegistry contract address
         
+        # Storage Contribution
+        ENABLE_STORAGE_CONTRIBUTION: bool = False
+        STORAGE_MAX_GB: int = 10
+        STORAGE_PATH: Optional[str] = None
+        STORAGE_PORT: int = 9100
+        
         class Config:
             env_file = ".env"
             case_sensitive = True
+            extra = "ignore"
     
     config = NodeConfig()
 else:
@@ -103,20 +85,7 @@ else:
     class NodeConfig:
         def __init__(self):
             # Coordinator connection
-            # Try to resolve from ai-forge-hub.u domain, fallback to env var or hardcoded URL
-            coordinator_url_env = os.getenv("COORDINATOR_URL")
-            if coordinator_url_env:
-                # Explicit override from env var
-                self.COORDINATOR_URL = coordinator_url_env
-            else:
-                # Try to resolve from domain
-                try:
-                    from src.domain_resolver import resolve_backend_url
-                    self.COORDINATOR_URL = resolve_backend_url("ai-forge-hub.u", timeout=3.0)
-                except Exception as e:
-                    # If resolution fails, use fallback
-                    self.COORDINATOR_URL = "https://aiforge-backend.fly.dev"
-                    print(f"[WARN] Domain resolution failed, using fallback: {self.COORDINATOR_URL}", flush=True)
+            self.COORDINATOR_URL = os.getenv("COORDINATOR_URL", "https://backend.infitask.com")
             self.NODE_TOKEN = os.getenv("NODE_TOKEN", None)
             
             # Node identification
@@ -163,6 +132,12 @@ else:
             
             # API Key Registry (for decentralized API key validation)
             self.API_KEY_REGISTRY_ADDRESS = os.getenv("API_KEY_REGISTRY_ADDRESS", None)
+            
+            # Storage Contribution
+            self.ENABLE_STORAGE_CONTRIBUTION = os.getenv("ENABLE_STORAGE_CONTRIBUTION", "false").lower() == "true"
+            self.STORAGE_MAX_GB = int(os.getenv("STORAGE_MAX_GB", "10"))
+            self.STORAGE_PATH = os.getenv("STORAGE_PATH", None)
+            self.STORAGE_PORT = int(os.getenv("STORAGE_PORT", "9100"))
     
     config = NodeConfig()
 

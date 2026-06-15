@@ -135,8 +135,8 @@ class CoordinatorClient:
             print(f"Error sending heartbeat: {e}")
             return False
     
-    def heartbeat_with_platform_info(self, platform_url: str, platform_resources: dict, capabilities: list, platform_server) -> bool:
-        """Send heartbeat to coordinator with platform service info"""
+    def heartbeat_with_platform_info(self, platform_url: str, platform_resources: dict, capabilities: list, platform_server, storage_used_gb: float = 0.0) -> bool:
+        """Send heartbeat to coordinator with platform service info and storage usage"""
         if not self.node_id:
             return False
         
@@ -156,13 +156,16 @@ class CoordinatorClient:
             # Also add platform_url at root level for easier access
             resource_info["platform_url"] = platform_url
             
+            payload = {
+                "status": "active",
+                "resources": resource_info,
+                "timestamp": time.time(),
+                "storage_used_gb": storage_used_gb
+            }
+            
             response = self.session.post(
                 f"{self.base_url}/api/nodes/{self.node_id}/heartbeat",
-                json={
-                    "status": "active",
-                    "resources": resource_info,
-                    "timestamp": time.time()
-                },
+                json=payload,
                 timeout=5
             )
             return response.status_code == 200

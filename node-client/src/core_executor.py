@@ -162,7 +162,7 @@ class NodeCoreExecutor:
         """Load tool from backend registry"""
         try:
             # Fetch tool definition from backend
-            backend_url = self.coordinator.backend_url if hasattr(self.coordinator, 'backend_url') else os.getenv("COORDINATOR_URL", "https://aiforge-backend.fly.dev")
+            backend_url = self.coordinator.backend_url if hasattr(self.coordinator, 'backend_url') else os.getenv("COORDINATOR_URL", "https://backend.infitask.com")
             
             async with httpx.AsyncClient(timeout=10.0) as client:
                 response = await client.get(f"{backend_url}/api/tools/{tool_id}")
